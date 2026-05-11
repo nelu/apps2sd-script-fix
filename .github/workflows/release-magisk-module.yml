@@ -1,0 +1,59 @@
+name: Release Magisk Module
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MODULE_DIR: magisk/apps2sd-script-fix
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      module_id: ${{ steps.meta.outputs.module_id }}
+      module_version: ${{ steps.meta.outputs.module_version }}
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read module metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          prop_file="$MODULE_DIR/module.prop"
+          module_id=$(grep '^id=' "$prop_file" | cut -d= -f2-)
+          module_version=$(grep '^version=' "$prop_file" | cut -d= -f2-)
+          artifact_name="${module_id}-v${module_version}.zip"
+          echo "module_id=$module_id" >> "$GITHUB_OUTPUT"
+          echo "module_version=$module_version" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$artifact_name" >> "$GITHUB_OUTPUT"
+
+      - name: Build flashable zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          staging_dir="$(mktemp -d)"
+          cp -R "$MODULE_DIR"/. "$staging_dir"/
+          cd "$staging_dir"
+          zip -r "$GITHUB_WORKSPACE/${{ steps.meta.outputs.artifact_name }}" .
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.module_id }}
+          path: ${{ steps.meta.outputs.artifact_name }}
+
+      - name: Publish GitHub release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.meta.outputs.artifact_name }}
+          generate_release_notes: true

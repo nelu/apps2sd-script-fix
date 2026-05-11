@@ -1,0 +1,6 @@
+id=apps2sd-script-fix
+name=Apps2SD Script Fix
+version=1.0.0
+versionCode=1
+author=nelu
+description=Patch Apps2SD generated mount script at boot to normalize helper path and wait for SD readiness before folder mounts. Source: github.com/nelu/apps2sd-script-fix
